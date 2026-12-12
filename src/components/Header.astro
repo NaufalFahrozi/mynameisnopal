@@ -15,7 +15,7 @@ const isCurrent = (href: string) =>
         <a
           href={link.href}
           aria-current={isCurrent(link.href) ? 'page' : undefined}
-          aria-keyshortcuts={String(index + 1)}
+          aria-keyshortcuts={index < 9 ? String(index + 1) : undefined}
         >
           <span class="nav-num">{reelNumber(index)}</span>
           {link.label}

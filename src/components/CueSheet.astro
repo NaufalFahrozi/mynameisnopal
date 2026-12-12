@@ -1,11 +1,13 @@
 ---
-// The projectionist's cue sheet. Keys 1 to 8 change reels, ? brings this card up.
+// The projectionist's cue sheet. Number keys change reels, ? brings this card up.
 // Keyboard only and purely additive: nothing on the site depends on it, so touch
 // visitors lose nothing. The listener is global and bound once; everything that
 // touches the card looks it up fresh, because ClientRouter swaps the DOM.
 import { reels, reelNumber } from '../data/reels';
 
-const current = Astro.url.pathname;
+const current = Astro.url.pathname.replace(/\/+$/, '') || '/';
+// Same reel = the reel's page or anything under it (an essay is still reel 05).
+const onReel = (href: string) => current === href || current.startsWith(`${href}/`);
 ---
 
 <dialog class="cue" id="cue-sheet" aria-labelledby="cue-title" tabindex="-1">
@@ -27,13 +29,13 @@ const current = Astro.url.pathname;
       <tbody>
         {
           reels.map((reel, index) => (
-            <tr aria-current={current.startsWith(reel.href) ? 'page' : undefined}>
+            <tr class:list={{ 'is-current': onReel(reel.href) }}>
               <td class="cue-num">{reelNumber(index)}</td>
+              <td>{index < 9 && <kbd>{index + 1}</kbd>}</td>
               <td>
-                <kbd>{index + 1}</kbd>
-              </td>
-              <td>
-                <a href={reel.href}>{reel.label}</a>
+                <a href={reel.href} aria-current={onReel(reel.href) ? 'page' : undefined}>
+                  {reel.label}
+                </a>
               </td>
             </tr>
           ))
@@ -43,6 +45,10 @@ const current = Astro.url.pathname;
 
     <footer class="cue-foot">
       <p><kbd>?</kbd> buka / tutup · <kbd>esc</kbd> tutup</p>
+      <label class="cue-toggle">
+        <input type="checkbox" data-cue-keys checked />
+        <span>tombol angka aktif</span>
+      </label>
       <form method="dialog">
         <button class="cue-close" type="submit" aria-label="Tutup cue sheet">tutup</button>
       </form>
@@ -54,20 +60,32 @@ const current = Astro.url.pathname;
   import { navigate } from 'astro:transitions/client';
   import { reels } from '../data/reels';
 
+  const KEYS_OFF = 'mnin-keys-off';
   const sheet = () => document.getElementById('cue-sheet') as HTMLDialogElement | null;
+
+  // Number keys can be switched off from the card (single-key shortcuts trip up speech
+  // input). ? stays alive regardless: it is the way back to the switch.
+  const numbersOff = () => {
+    try {
+      return localStorage.getItem(KEYS_OFF) === '1';
+    } catch {
+      return false;
+    }
+  };
 
   // Typing is sacred: no shortcut fires while a field (or anything editable) has the keys.
   const isTyping = (target: EventTarget | null) => {
     if (!(target instanceof HTMLElement)) return false;
     if (target.isContentEditable) return true;
-    return Boolean(target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])'));
+    const NOT_TEXT = ['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file', 'image'];
+    if (target instanceof HTMLInputElement) return !NOT_TEXT.includes(target.type);
+    return Boolean(target.closest('textarea, select, [contenteditable]:not([contenteditable="false"])'));
   };
 
-  // While the film leader is still counting down, the key belongs to it (it skips).
-  const leaderRolling = () => {
-    const cd = document.getElementById('countdown');
-    return Boolean(cd && !cd.classList.contains('done'));
-  };
+  // While the film leader is on screen (fade-out included) the keys belong to it.
+  const leaderRolling = () => Boolean(document.getElementById('countdown'));
+
+  const samePath = (href: string) => (window.location.pathname.replace(/\/+$/, '') || '/') === href;
 
   const toggle = () => {
     const dialog = sheet();
@@ -91,34 +109,56 @@ const current = Astro.url.pathname;
       return;
     }
 
-    if (event.key >= '1' && event.key <= '8' && event.key.length === 1) {
-      const { href } = reels[Number(event.key) - 1];
+    if (event.key.length === 1 && event.key >= '1' && event.key <= '9' && !numbersOff()) {
+      const reel = reels[Number(event.key) - 1];
+      if (!reel) return;
       event.preventDefault();
       sheet()?.close();
-      if (window.location.pathname.startsWith(href)) return;
-      navigate(href);
+      if (!samePath(reel.href)) navigate(reel.href);
     }
   };
-
-  // Bound once for the whole session; survives every client-side navigation.
-  if (!document.documentElement.dataset.cue) {
-    document.documentElement.dataset.cue = '1';
-    document.addEventListener('keydown', onKey);
-  }
 
   // Per page: the card is a fresh element after each swap, so wire it again.
   const initSheet = () => {
     const dialog = sheet();
     if (!dialog || dialog.dataset.wired) return;
     dialog.dataset.wired = '1';
-    // A click on the backdrop (the dialog itself, outside the card) closes it.
-    dialog.addEventListener('click', (event) => {
-      if (event.target === dialog) dialog.close();
+
+    // Backdrop closes it, but only a click that also started on the backdrop
+    // (a text selection dragged out of the card is not a dismissal).
+    let downOnBackdrop = false;
+    dialog.addEventListener('pointerdown', (event) => {
+      downOnBackdrop = event.target === dialog;
     });
+    dialog.addEventListener('click', (event) => {
+      if (downOnBackdrop && event.target === dialog) dialog.close();
+      downOnBackdrop = false;
+    });
+
+    const keys = dialog.querySelector<HTMLInputElement>('[data-cue-keys]');
+    if (keys) {
+      keys.checked = !numbersOff();
+      keys.addEventListener('change', () => {
+        try {
+          if (keys.checked) localStorage.removeItem(KEYS_OFF);
+          else localStorage.setItem(KEYS_OFF, '1');
+        } catch {
+          // no storage, no memory; the switch just resets next visit
+        }
+      });
+    }
   };
 
-  document.addEventListener('astro:page-load', initSheet);
-  document.addEventListener('astro:before-swap', () => sheet()?.close());
+  // Bound once per session. The flag lives on window, not <html>: ClientRouter rewrites
+  // the root element's attributes on every swap.
+  const w = window as Window & { __cueBound?: boolean };
+  if (!w.__cueBound) {
+    w.__cueBound = true;
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('astro:page-load', initSheet);
+    // Close before the old page is captured for the transition, not during the swap.
+    document.addEventListener('astro:before-preparation', () => sheet()?.close());
+  }
   initSheet();
 </script>
 
@@ -131,7 +171,8 @@ const current = Astro.url.pathname;
     max-width: min(26rem, calc(100vw - 2rem));
     width: 100%;
     overflow: visible;
-    outline: none;
+    /* Transparent, not none: forced-colors mode still draws it. */
+    outline: 2px solid transparent;
   }
 
   .cue::backdrop {
@@ -155,18 +196,23 @@ const current = Astro.url.pathname;
     border: 1px solid var(--rule);
     box-shadow: 0 0 0 6px var(--paper), 0 24px 60px rgba(0, 0, 0, 0.55);
     padding: 1.4rem 1.5rem 1.1rem;
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
   }
 
   /* The lens cursor sits below the top layer, so the card gets a real pointer back. */
-  :global(html.has-lens) .cue,
-  :global(html.has-lens) .cue a,
-  :global(html.has-lens) .cue button {
+  :global(html.has-lens) .cue {
     cursor: auto;
   }
 
   :global(html.has-lens) .cue a,
-  :global(html.has-lens) .cue button {
+  :global(html.has-lens) .cue button,
+  :global(html.has-lens) .cue label {
     cursor: pointer;
+  }
+
+  :global(html:has(#cue-sheet[open]) #lens) {
+    opacity: 0;
   }
 
   .cue-head {
@@ -229,7 +275,7 @@ const current = Astro.url.pathname;
   }
 
   .cue-table td {
-    padding: 0.42rem 1.2rem 0.42rem 0;
+    padding: 0 1.2rem 0 0;
     border-bottom: 1px dashed var(--rule-faint);
     color: var(--ink-soft);
     white-space: nowrap;
@@ -239,12 +285,19 @@ const current = Astro.url.pathname;
     padding-right: 1.2rem;
   }
 
-  .cue-num {
+  .cue-table td:last-child {
+    padding-right: 0;
+    white-space: normal;
+  }
+
+  .cue-table .cue-num {
     color: var(--rubric);
-    opacity: 0.75;
   }
 
   .cue-table a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
     color: var(--ink);
     text-decoration: none;
   }
@@ -254,11 +307,11 @@ const current = Astro.url.pathname;
     color: var(--rubric);
   }
 
-  .cue-table tr[aria-current='page'] a {
+  .cue-table a[aria-current='page'] {
     color: var(--rubric);
   }
 
-  .cue-table tr[aria-current='page'] td:last-child::after {
+  .cue-table tr.is-current td:last-child::after {
     content: ' · now showing';
     color: var(--ink-faint);
   }
@@ -279,6 +332,7 @@ const current = Astro.url.pathname;
 
   .cue-foot {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
@@ -294,6 +348,25 @@ const current = Astro.url.pathname;
 
   .cue-foot form {
     margin: 0;
+  }
+
+  .cue-toggle {
+    order: 3;
+    flex-basis: 100%;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 44px;
+    font-family: var(--mono);
+    font-size: var(--text-xs);
+    color: var(--ink-faint);
+  }
+
+  .cue-toggle input {
+    width: 1.1rem;
+    height: 1.1rem;
+    margin: 0;
+    accent-color: var(--rubric);
   }
 
   .cue-close {

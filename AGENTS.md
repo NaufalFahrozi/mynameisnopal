@@ -22,7 +22,8 @@ the only accent. Devices currently in the film:
   "putar reel"; Appendix has an A to Z jump rail and a glitching dead link (the Zone entry).
 - Keyboard reels: keys 1 to 8 jump to the numbered reels, `?` opens the projectionist's cue sheet
   (`src/components/CueSheet.astro`, a native `<dialog>`). Ignored while typing in a field and while
-  the film leader is still counting down. Reel order lives in `src/data/reels.ts`, shared by the nav
+  the film leader is on screen. The card has a switch that turns the number keys off (WCAG 2.1.4,
+  kept in localStorage `mnin-keys-off`); `?` always stays on so the switch is reachable. Reel order lives in `src/data/reels.ts`, shared by the nav
   and the cue sheet: change it there, never in two places.
 - `src/data/letterboxd-archive.ts`: full-diary stats generated from the author's Letterboxd export
   by `scripts/build-archive.mjs <extracted-export-dir>`. Regenerate when he sends a new export.
