@@ -20,6 +20,10 @@ the only accent. Devices currently in the film:
   shelf; Commonplace has a toggle that refuses to be a smartwatch; Projects has a one-tap
   SebatSense demo; Notes rows slide; Contact copies the email on click; Films has two charts and
   "putar reel"; Appendix has an A to Z jump rail and a glitching dead link (the Zone entry).
+- Keyboard reels: keys 1 to 8 jump to the numbered reels, `?` opens the projectionist's cue sheet
+  (`src/components/CueSheet.astro`, a native `<dialog>`). Ignored while typing in a field and while
+  the film leader is still counting down. Reel order lives in `src/data/reels.ts`, shared by the nav
+  and the cue sheet: change it there, never in two places.
 - `src/data/letterboxd-archive.ts`: full-diary stats generated from the author's Letterboxd export
   by `scripts/build-archive.mjs <extracted-export-dir>`. Regenerate when he sends a new export.
 - Rating-distribution chart on Films, built by hand from the Letterboxd cache.
@@ -53,7 +57,8 @@ self-running marquee, film posters, any and all sound. All were tried and explic
 
 - `src/components/Countdown.astro`: film-leader intro, home only.
 - `src/layouts/Base.astro`: grain canvas, lens cursor, scroll reveals, `astro:page-load` re-init.
-- `src/components/Header.astro`: numbered nav + sound toggle (projector hum).
+- `src/components/Header.astro`: numbered nav (reads `src/data/reels.ts`).
+- `src/components/CueSheet.astro`: keyboard shortcuts + cue sheet card, mounted once in `Base.astro`.
 - `src/components/Footer.astro`: colophon + socials. Nothing else.
 - `src/pages/index.astro`: hero (spotlight + magnetic letters), switchboard (the four ledgers),
   micro-nav, now showing, epigraph.

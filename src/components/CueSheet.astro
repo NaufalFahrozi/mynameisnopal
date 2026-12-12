@@ -1,0 +1,323 @@
+---
+// The projectionist's cue sheet. Keys 1 to 8 change reels, ? brings this card up.
+// Keyboard only and purely additive: nothing on the site depends on it, so touch
+// visitors lose nothing. The listener is global and bound once; everything that
+// touches the card looks it up fresh, because ClientRouter swaps the DOM.
+import { reels, reelNumber } from '../data/reels';
+
+const current = Astro.url.pathname;
+---
+
+<dialog class="cue" id="cue-sheet" aria-labelledby="cue-title" tabindex="-1">
+  <div class="cue-card">
+    <header class="cue-head">
+      <p class="cue-kicker">projection booth · keys</p>
+      <h2 class="cue-title" id="cue-title">Cue sheet</h2>
+      <span class="cue-burn" aria-hidden="true"></span>
+    </header>
+
+    <table class="cue-table">
+      <thead>
+        <tr>
+          <th scope="col">cue</th>
+          <th scope="col">key</th>
+          <th scope="col">reel</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          reels.map((reel, index) => (
+            <tr aria-current={current.startsWith(reel.href) ? 'page' : undefined}>
+              <td class="cue-num">{reelNumber(index)}</td>
+              <td>
+                <kbd>{index + 1}</kbd>
+              </td>
+              <td>
+                <a href={reel.href}>{reel.label}</a>
+              </td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+
+    <footer class="cue-foot">
+      <p><kbd>?</kbd> buka / tutup · <kbd>esc</kbd> tutup</p>
+      <form method="dialog">
+        <button class="cue-close" type="submit" aria-label="Tutup cue sheet">tutup</button>
+      </form>
+    </footer>
+  </div>
+</dialog>
+
+<script>
+  import { navigate } from 'astro:transitions/client';
+  import { reels } from '../data/reels';
+
+  const sheet = () => document.getElementById('cue-sheet') as HTMLDialogElement | null;
+
+  // Typing is sacred: no shortcut fires while a field (or anything editable) has the keys.
+  const isTyping = (target: EventTarget | null) => {
+    if (!(target instanceof HTMLElement)) return false;
+    if (target.isContentEditable) return true;
+    return Boolean(target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])'));
+  };
+
+  // While the film leader is still counting down, the key belongs to it (it skips).
+  const leaderRolling = () => {
+    const cd = document.getElementById('countdown');
+    return Boolean(cd && !cd.classList.contains('done'));
+  };
+
+  const toggle = () => {
+    const dialog = sheet();
+    if (!dialog) return;
+    if (dialog.open) dialog.close();
+    else {
+      dialog.showModal();
+      // Land on the card itself, not the first link: nothing should look preselected.
+      dialog.focus();
+    }
+  };
+
+  const onKey = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.isComposing || event.repeat) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (isTyping(event.target) || leaderRolling()) return;
+
+    if (event.key === '?') {
+      event.preventDefault();
+      toggle();
+      return;
+    }
+
+    if (event.key >= '1' && event.key <= '8' && event.key.length === 1) {
+      const { href } = reels[Number(event.key) - 1];
+      event.preventDefault();
+      sheet()?.close();
+      if (window.location.pathname.startsWith(href)) return;
+      navigate(href);
+    }
+  };
+
+  // Bound once for the whole session; survives every client-side navigation.
+  if (!document.documentElement.dataset.cue) {
+    document.documentElement.dataset.cue = '1';
+    document.addEventListener('keydown', onKey);
+  }
+
+  // Per page: the card is a fresh element after each swap, so wire it again.
+  const initSheet = () => {
+    const dialog = sheet();
+    if (!dialog || dialog.dataset.wired) return;
+    dialog.dataset.wired = '1';
+    // A click on the backdrop (the dialog itself, outside the card) closes it.
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+  };
+
+  document.addEventListener('astro:page-load', initSheet);
+  document.addEventListener('astro:before-swap', () => sheet()?.close());
+  initSheet();
+</script>
+
+<style>
+  .cue {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink-soft);
+    max-width: min(26rem, calc(100vw - 2rem));
+    width: 100%;
+    overflow: visible;
+    outline: none;
+  }
+
+  .cue::backdrop {
+    background: rgba(7, 6, 5, 0.72);
+  }
+
+  .cue[open] {
+    animation: cue-in 0.22s ease both;
+  }
+
+  @keyframes cue-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  .cue-card {
+    position: relative;
+    background: var(--paper-deep);
+    border: 1px solid var(--rule);
+    box-shadow: 0 0 0 6px var(--paper), 0 24px 60px rgba(0, 0, 0, 0.55);
+    padding: 1.4rem 1.5rem 1.1rem;
+  }
+
+  /* The lens cursor sits below the top layer, so the card gets a real pointer back. */
+  :global(html.has-lens) .cue,
+  :global(html.has-lens) .cue a,
+  :global(html.has-lens) .cue button {
+    cursor: auto;
+  }
+
+  :global(html.has-lens) .cue a,
+  :global(html.has-lens) .cue button {
+    cursor: pointer;
+  }
+
+  .cue-head {
+    position: relative;
+    padding-bottom: 0.9rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .cue-kicker {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: var(--text-xs);
+    letter-spacing: 0.17em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+
+  .cue-title {
+    margin: 0.2rem 0 0;
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: var(--text-2xl);
+    line-height: 1;
+    color: var(--ink);
+  }
+
+  /* The changeover cue: the little burn mark a projectionist waits for. */
+  .cue-burn {
+    position: absolute;
+    top: 0.15rem;
+    right: 0;
+    width: 0.8rem;
+    height: 0.8rem;
+    border-radius: 50%;
+    background: var(--rubric);
+    box-shadow: 0 0 0 3px var(--rubric-wash);
+  }
+
+  .cue-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-block: 0.6rem 0.4rem;
+    font-family: var(--mono);
+    font-size: var(--text-xs);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .cue-table th {
+    text-align: left;
+    font-weight: 400;
+    color: var(--ink-faint);
+    padding: 0.35rem 0;
+    border-bottom: 1px dashed var(--rule);
+  }
+
+  .cue-table th:last-child,
+  .cue-table td:last-child {
+    width: 100%;
+  }
+
+  .cue-table td {
+    padding: 0.42rem 1.2rem 0.42rem 0;
+    border-bottom: 1px dashed var(--rule-faint);
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+
+  .cue-table th {
+    padding-right: 1.2rem;
+  }
+
+  .cue-num {
+    color: var(--rubric);
+    opacity: 0.75;
+  }
+
+  .cue-table a {
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .cue-table a:hover,
+  .cue-table a:focus-visible {
+    color: var(--rubric);
+  }
+
+  .cue-table tr[aria-current='page'] a {
+    color: var(--rubric);
+  }
+
+  .cue-table tr[aria-current='page'] td:last-child::after {
+    content: ' · now showing';
+    color: var(--ink-faint);
+  }
+
+  kbd {
+    display: inline-block;
+    min-width: 1.6em;
+    padding: 0.05em 0.4em;
+    font-family: var(--mono);
+    font-size: 0.95em;
+    text-align: center;
+    color: var(--ink);
+    border: 1px solid var(--rule);
+    border-bottom-width: 2px;
+    border-radius: 3px;
+    background: var(--paper);
+  }
+
+  .cue-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-top: 0.5rem;
+  }
+
+  .cue-foot p {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: var(--text-xs);
+    color: var(--ink-faint);
+  }
+
+  .cue-foot form {
+    margin: 0;
+  }
+
+  .cue-close {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 0.9rem;
+    font-family: var(--mono);
+    font-size: var(--text-xs);
+    letter-spacing: 0.17em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    background: transparent;
+    border: 1px solid var(--rule);
+  }
+
+  .cue-close:hover,
+  .cue-close:focus-visible {
+    color: var(--rubric);
+    border-color: var(--rubric);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cue[open] {
+      animation: none;
+    }
+  }
+</style>
