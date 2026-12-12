@@ -32,12 +32,15 @@ const { title, description } = Astro.props;
 
     <script>
       const html = document.documentElement;
+      // One-time setup flags live on window: ClientRouter rewrites every attribute on <html>
+      // at each swap, so anything stored there is gone after the first navigation.
+      const w = window as Window & { __grain?: boolean; __lens?: boolean };
       const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
       // Film grain: low-res noise, upscaled, cheap. Set up once.
       const canvas = document.getElementById('grain') as HTMLCanvasElement | null;
-      if (canvas && !html.dataset.grain) {
-        html.dataset.grain = '1';
+      if (canvas && !w.__grain) {
+        w.__grain = true;
         const ctx = canvas.getContext('2d');
         const draw = () => {
           if (!ctx) return;
@@ -67,8 +70,8 @@ const { title, description } = Astro.props;
       // Lens cursor. Desktop only, set up once.
       const lens = document.getElementById('lens');
       const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-      if (lens && finePointer && !reduceMotion && !html.dataset.lens) {
-        html.dataset.lens = '1';
+      if (lens && finePointer && !reduceMotion && !w.__lens) {
+        w.__lens = true;
         html.classList.add('has-lens');
         let x = -100;
         let y = -100;
@@ -129,6 +132,13 @@ const { title, description } = Astro.props;
         );
         els.forEach((el) => io.observe(el));
       };
+      // The swap also strips our root classes; put them back before the new page is shown,
+      // or reveals lose their starting state and the native cursor returns beside the lens.
+      document.addEventListener('astro:after-swap', () => {
+        html.classList.add('js');
+        if (w.__lens) html.classList.add('has-lens');
+      });
+
       document.addEventListener('astro:page-load', initReveals);
       initReveals();
     </script>
