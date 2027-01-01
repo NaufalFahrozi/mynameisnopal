@@ -8,7 +8,7 @@ The personal site of Naufal Fahrozi · [mynameisnopal.vercel.app](https://myname
 Not a portfolio. A **projection room**: dark auditorium, one warm beam, live film grain, and
 everything numbered as reels.
 
-[![Sync Letterboxd cache](https://github.com/NaufalFahrozi/mynameisnopal/actions/workflows/sync-letterboxd.yml/badge.svg)](https://github.com/NaufalFahrozi/mynameisnopal/actions/workflows/sync-letterboxd.yml)
+[![Sync Letterboxd cache](https://github.com/naufalfahrozi/mynameisnopal/actions/workflows/sync-letterboxd.yml/badge.svg)](https://github.com/naufalfahrozi/mynameisnopal/actions/workflows/sync-letterboxd.yml)
 ![Astro](https://img.shields.io/badge/Astro-7-0d0b09?style=flat-square&logo=astro)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-0d0b09?style=flat-square&logo=typescript)
 ![CSS](https://img.shields.io/badge/CSS-handmade-e07b54?style=flat-square)

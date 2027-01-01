@@ -97,7 +97,7 @@ npm run build    # production build
 npm run sync     # refresh the Letterboxd cache
 ```
 
-Deploy target: **Vercel**, `https://mynameisnopal.vercel.app`. Repo: `NaufalFahrozi/mynameisnopal`.
+Deploy target: **Vercel**, `https://mynameisnopal.vercel.app`. Repo: `naufalfahrozi/mynameisnopal`.
 
 ## Red lines for future agents
 

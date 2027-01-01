@@ -9,7 +9,7 @@ export const site = {
   description:
     'Naufal Fahrozi · Cinema, Classics, Cultured, Coffee and Cigarettes. Films, books, coffee, horology, and the occasional essay, kept as ledgers.',
   socials: [
-    { label: 'GitHub', href: 'https://github.com/NaufalFahrozi' },
+    { label: 'GitHub', href: 'https://github.com/naufalfahrozi' },
     { label: 'Letterboxd', href: 'https://letterboxd.com/NaufalFahrozi' },
     { label: 'Hardcover', href: 'https://hardcover.app/@NaufalFahrozi' },
     { label: 'Instagram', href: 'https://www.instagram.com/naufalfahrozi' },
