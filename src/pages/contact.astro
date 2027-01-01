@@ -24,7 +24,7 @@ const elsewhere = [
       {site.email}
     </button>
     <p class="mail-hint" id="mailHint">
-      klik buat salin · atau <a href={`mailto:${site.email}`}>kirim langsung</a>
+      klik buat copy · atau <a href={`mailto:${site.email}`}>kirim langsung</a>
     </p>
   </section>
 
@@ -56,9 +56,9 @@ const elsewhere = [
       const mail = button.getAttribute('data-mail') ?? '';
       try {
         await navigator.clipboard.writeText(mail);
-        if (hint) hint.innerHTML = 'disalin. sekarang tinggal kirim.';
+        if (hint) hint.innerHTML = 'ke-copy. sekarang tinggal kirim.';
       } catch {
-        if (hint) hint.innerHTML = 'gagal nyalin. ya udah, ketik manual aja.';
+        if (hint) hint.innerHTML = 'gagal copy. ya udah, ketik manual aja.';
       }
     });
   };
